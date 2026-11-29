@@ -9,6 +9,11 @@ state machine permainan + skor).
 
 ![Alur](https://img.shields.io/badge/MediaPipe-HandLandmarker-8b5cf6) ![Python](https://img.shields.io/badge/Python-3.13-3776ab) ![Flask](https://img.shields.io/badge/Flask-3.1-000000)
 
+![Tangkapan layar aplikasi](screenshots/screenshot.png)
+
+*Tampilan utama: video live dengan 21 landmark tangan, panel skor best of 3,
+dan panel debug ekstensi jari.*
+
 ---
 
 ## Kenapa MediaPipe, bukan YOLO
