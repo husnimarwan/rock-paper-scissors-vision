@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Gunting · Batu · Kertas — Demo MediaPipe</title>
+  <meta name="description" content="Demo MediaPipe HandLandmarker: deteksi 21 landmark tangan dan gestur gunting, batu, kertas langsung di browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%8A%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="glow glow-a" aria-hidden="true"></div>
+  <div class="glow glow-b" aria-hidden="true"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">✊</div>
+        <div class="brand-text">
+          <h1>Gunting <span>·</span> Batu <span>·</span> Kertas</h1>
+          <p>Demo <strong>MediaPipe HandLandmarker</strong> — 21 landmark, gestur dikenali real-time</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="camera-picker" id="camera-picker" title="Pilih kamera input">
+          <span class="camera-picker-icon" aria-hidden="true">🎥</span>
+          <select id="camera-select" aria-label="Pilih kamera input">
+            <option value="">Kamera default</option>
+          </select>
+        </label>
+
+        <div class="pills" aria-live="polite">
+          <span class="pill" id="camera-pill" data-state="off">
+            <i class="dot"></i><span id="camera-pill-text">Kamera mati</span>
+          </span>
+          <span class="pill mono" id="fps-pill" title="Frame yang diproses per detik">— FPS</span>
+          <span class="pill mono" id="latency-pill" title="Waktu bolak-balik browser → server → browser">— ms</span>
+        </div>
+        <button class="btn ghost small" id="btn-image-modal" type="button">Uji gambar</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- ============================ KAMERA ============================ -->
+      <section class="card stage" aria-label="Kamera dan deteksi">
+        <div class="stage-inner" id="stage">
+          <video id="video" playsinline muted autoplay></video>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+
+          <div class="stage-badge" id="stage-badge">
+            <i class="dot"></i><span id="stage-badge-text">KAMERA NONAKTIF</span>
+          </div>
+
+          <div class="stage-toggles">
+            <label class="switch" title="Balik tampilan seperti cermin">
+              <input type="checkbox" id="toggle-mirror" checked>
+              <span>Cermin</span>
+            </label>
+            <label class="switch" title="Tampilkan kerangka 21 landmark">
+              <input type="checkbox" id="toggle-landmarks" checked>
+              <span>Landmark</span>
+            </label>
+          </div>
+
+          <div class="camera-off" id="camera-off">
+            <div class="camera-off-icon" aria-hidden="true">📷</div>
+            <h2 id="camera-off-title">Nyalakan kamera untuk mulai</h2>
+            <p id="camera-off-text">
+              Kamu akan melihat 21 titik landmark tangan dan gestur yang terbaca.
+              Video diproses lokal di komputermu — tidak dikirim ke internet.
+            </p>
+            <button class="btn primary" id="btn-enable" type="button">Nyalakan kamera</button>
+            <p class="tiny" id="camera-off-note">Butuh izin kamera dari browser.</p>
+          </div>
+
+          <div class="countdown" id="countdown" hidden>
+            <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="ring-track" cx="60" cy="60" r="54"></circle>
+              <circle class="ring-progress" id="ring-progress" cx="60" cy="60" r="54"></circle>
+            </svg>
+            <div class="countdown-text">
+              <span id="countdown-number">3</span>
+              <small>Siapkan gestur</small>
+            </div>
+          </div>
+
+          <div class="reveal-flash" id="reveal-flash" hidden>
+            <span class="reveal-emoji" id="reveal-emoji">✊</span>
+            <strong id="reveal-title">Kamu menang!</strong>
+          </div>
+
+          <div class="no-hand" id="no-hand" hidden>Tangan tidak terdeteksi — dekatkan tangan ke kamera</div>
+        </div>
+
+        <div class="detect-strip">
+          <div class="detect-gesture">
+            <div class="gesture-tile" id="gesture-tile" data-gesture="unknown">🤔</div>
+            <div class="gesture-info">
+              <div class="gesture-line">
+                <strong id="gesture-label">Belum terbaca</strong>
+                <span class="badge-soft" id="gesture-stability">menunggu</span>
+              </div>
+              <div class="meter" title="Keyakinan gestur yang sudah distabilkan">
+                <span id="gesture-meter" style="width:0%"></span>
+              </div>
+              <p class="gesture-reason" id="gesture-reason">Arahkan telapak tangan ke kamera.</p>
+            </div>
+          </div>
+
+          <div class="fingers" id="fingers" aria-label="Status jari">
+            <div class="finger" data-finger="thumb"><span>Jempol</span><div class="finger-track"><i></i></div></div>
+            <div class="finger" data-finger="index"><span>Telunjuk</span><div class="finger-track"><i></i></div></div>
+            <div class="finger" data-finger="middle"><span>Tengah</span><div class="finger-track"><i></i></div></div>
+            <div class="finger" data-finger="ring"><span>Manis</span><div class="finger-track"><i></i></div></div>
+            <div class="finger" data-finger="pinky"><span>Kelingking</span><div class="finger-track"><i></i></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ PANEL ============================ -->
+      <aside class="side">
+        <section class="card scoreboard" aria-label="Skor">
+          <div class="score-head">
+            <span class="eyebrow" id="round-label">Ronde 1 · best of 3</span>
+            <span class="pill small" id="phase-pill" data-phase="idle">Siap</span>
+          </div>
+
+          <div class="score-row">
+            <div class="score-side">
+              <span class="score-name">Kamu</span>
+              <strong class="score-value" id="player-score">0</strong>
+              <div class="win-dots" id="player-dots"></div>
+            </div>
+            <span class="score-divider">:</span>
+            <div class="score-side right">
+              <span class="score-name">AI</span>
+              <strong class="score-value" id="ai-score">0</strong>
+              <div class="win-dots" id="ai-dots"></div>
+            </div>
+          </div>
+
+          <p class="message" id="message">Tekan “Mulai main” lalu tunjukkan gesturmu saat hitungan habis.</p>
+
+          <div class="duel">
+            <div class="duel-card" id="duel-player" data-empty="true">
+              <span class="duel-name">Kamu</span>
+              <span class="duel-emoji" id="duel-player-emoji">❔</span>
+              <span class="duel-label" id="duel-player-label">—</span>
+            </div>
+            <span class="duel-vs">vs</span>
+            <div class="duel-card" id="duel-ai" data-empty="true">
+              <span class="duel-name">AI</span>
+              <span class="duel-emoji" id="duel-ai-emoji">🤖</span>
+              <span class="duel-label" id="duel-ai-label">—</span>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn primary" id="btn-start" type="button" disabled>Mulai main</button>
+            <button class="btn ghost" id="btn-reset" type="button">Reset</button>
+          </div>
+
+          <ol class="history" id="history" aria-label="Riwayat ronde"></ol>
+        </section>
+
+        <section class="card tips">
+          <h2 class="card-title">Supaya deteksi akurat</h2>
+          <ul>
+            <li>Tunjukkan <strong>telapak tangan</strong> menghadap kamera, bukan punggung tangan yang miring.</li>
+            <li>Jaga tangan <strong>sejauh 40–70 cm</strong> dan penuhi dengan cahaya.</li>
+            <li>Hindari latar yang ramai; satu tangan saja lebih stabil.</li>
+            <li>Gestur sah: <strong>✊ Batu</strong> (semua jari terlipat), <strong>✋ Kertas</strong> (semua terbuka), <strong>✌️ Gunting</strong> (telunjuk + tengah).</li>
+          </ul>
+        </section>
+
+        <section class="card tech">
+          <h2 class="card-title">Mesin deteksi</h2>
+          <dl>
+            <div><dt>Model</dt><dd id="tech-model">hand_landmarker.task</dd></div>
+            <div><dt>Landmark</dt><dd id="tech-hands">0 tangan</dd></div>
+            <div><dt>Inferensi</dt><dd id="tech-infer">—</dd></div>
+            <div><dt>Runtime</dt><dd id="tech-runtime">—</dd></div>
+          </dl>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="foot">
+      <span>Inferensi di server Python: MediaPipe Tasks + OpenCV + Flask. Frame tidak pernah keluar dari jaringan lokal.</span>
+      <span class="mono" id="foot-note">siap</span>
+    </footer>
+  </div>
+
+  <!-- ======================= MODAL UJI GAMBAR ======================= -->
+  <div class="modal" id="modal-image" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header class="modal-head">
+        <h2 id="modal-title">Uji gambar diam</h2>
+        <button class="icon-btn" id="btn-close-modal" type="button" aria-label="Tutup">✕</button>
+      </header>
+
+      <div class="dropzone" id="dropzone" tabindex="0" role="button">
+        <input type="file" id="file-input" accept="image/*" hidden>
+        <strong>Klik atau seret foto tangan ke sini</strong>
+        <small>JPG / PNG · diproses di server lokal, tidak diunggah ke internet</small>
+      </div>
+
+      <div class="preview" id="preview-wrap" hidden>
+        <canvas id="preview-canvas"></canvas>
+      </div>
+
+      <div class="preview-result" id="preview-result"></div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

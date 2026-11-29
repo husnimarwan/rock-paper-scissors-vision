@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Model MediaPipe (7,5 MB, bisa diunduh ulang — lihat README)
+models/*.task
+
+# Log & artefak lokal
+*.log
+.pytest_cache/
+.ruff_cache/
+.tmp/
+logs/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
